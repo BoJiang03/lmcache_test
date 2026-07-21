@@ -17,7 +17,7 @@ import warnings
 
 try:
     # Third Party
-    from nvtx import annotate  # type: ignore
+    from nvtx import annotate, end_range, start_range  # type: ignore
 except ImportError:
 
     def annotate(*args, **kwargs):
@@ -27,6 +27,14 @@ except ImportError:
             return func
 
         return decorator
+
+    def start_range(*args, **kwargs):
+        """Dummy no-op when nvtx is not available."""
+        return None
+
+    def end_range(*args, **kwargs):
+        """Dummy no-op when nvtx is not available."""
+        return None
 
 
 # Third Party
@@ -673,12 +681,34 @@ def _get_color_for_nvtx(name):
 
 
 def _lmcache_nvtx_annotate(func, domain="lmcache"):
-    """Decorator for applying nvtx annotations to methods in lmcache."""
-    return annotate(
-        message=func.__qualname__,
-        color=_get_color_for_nvtx(func.__qualname__),
-        domain=domain,
-    )(func)
+    """Decorator for applying nvtx annotations to methods in lmcache.
+
+    ``nvtx.annotate`` wraps ``func`` in a *synchronous* push/pop range: it pushes,
+    calls ``func(*args)``, then pops. For a coroutine function ``func(*args)``
+    only builds and returns the coroutine object -- its body has not run yet -- so
+    the range closes immediately and reports a near-zero duration instead of the
+    real ``await`` time. For those we open a non-stack range with ``start_range``
+    and close it with ``end_range`` around the whole ``await``; the explicit range
+    handle keeps the timing correct even when many coroutines interleave on the
+    event loop (each awaits with its own handle in scope, so ranges never nest by
+    accident the way a shared push/pop stack would).
+    """
+    message = func.__qualname__
+    color = _get_color_for_nvtx(message)
+
+    if inspect.iscoroutinefunction(func):
+
+        @functools.wraps(func)
+        async def async_inner(*args, **kwargs):
+            range_id = start_range(message=message, color=color, domain=domain)
+            try:
+                return await func(*args, **kwargs)
+            finally:
+                end_range(range_id)
+
+        return async_inner
+
+    return annotate(message=message, color=color, domain=domain)(func)
 
 
 ##### Observability Threading related #####
