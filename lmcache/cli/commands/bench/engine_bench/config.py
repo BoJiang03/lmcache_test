@@ -40,6 +40,7 @@ class EngineBenchConfig:
     export_json: bool
     quiet: bool
     ignore_eos: bool = False
+    warmup: bool = True
 
     def __post_init__(self) -> None:
         if not self.engine_url:
@@ -248,4 +249,5 @@ def parse_args_to_config(args: argparse.Namespace) -> EngineBenchConfig:
         export_json=args.json,
         quiet=args.quiet,
         ignore_eos=args.ignore_eos,
+        warmup=not getattr(args, "no_warmup", False),
     )

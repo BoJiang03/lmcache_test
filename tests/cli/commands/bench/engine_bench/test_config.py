@@ -187,6 +187,17 @@ class TestParseArgsToConfig:
         assert cfg.export_csv is False
         assert cfg.export_json is True
 
+    def test_warmup_defaults_to_true(self, base_namespace) -> None:
+        # base_namespace has no no_warmup attribute at all: config-file
+        # namespaces may omit it, and warmup must still default on.
+        cfg = parse_args_to_config(base_namespace)
+        assert cfg.warmup is True
+
+    def test_no_warmup_flag_disables_warmup(self, base_namespace) -> None:
+        base_namespace.no_warmup = True
+        cfg = parse_args_to_config(base_namespace)
+        assert cfg.warmup is False
+
 
 # ---------------------------------------------------------------------------
 # _find_model_meta

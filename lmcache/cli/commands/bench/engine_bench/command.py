@@ -149,6 +149,17 @@ def add_engine_arguments(parser: argparse.ArgumentParser) -> None:
         ),
     )
     parser.add_argument(
+        "--no-warmup",
+        action="store_true",
+        help=(
+            "Skip the warmup phase so every measured request is a first "
+            "touch (no local cache population before measurement). Useful "
+            "when the KV cache was populated out-of-band — e.g., by a peer "
+            "instance sharing KV via P2P or a shared L2 backend — or to "
+            "measure cold-start performance."
+        ),
+    )
+    parser.add_argument(
         "--no-interactive",
         action="store_true",
         help=("Disable interactive mode. Errors if required arguments are missing."),
@@ -591,7 +602,7 @@ def run_engine_bench(command: "BaseCommand", args: argparse.Namespace) -> None:
     workload.log_config()
     progress_monitor.start()
     try:
-        workload.run()
+        workload.run(run_warmup=config.warmup)
     finally:
         progress_monitor.stop()
 

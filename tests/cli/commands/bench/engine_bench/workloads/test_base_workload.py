@@ -120,6 +120,18 @@ class TestBaseWorkloadRunLoop:
         w.run()
         assert w.warmup_called is True
 
+    def test_run_skips_warmup_when_disabled(self) -> None:
+        w = _make_stub()
+        w.run(run_warmup=False)
+        assert w.warmup_called is False
+
+    def test_run_without_warmup_still_benchmarks(self) -> None:
+        w = _make_stub()
+        w._step_returns = [0.0, -1.0]
+        w.run(run_warmup=False)
+        assert len(w.step_calls) == 2
+        w._stats_collector.reset.assert_called_once()  # type: ignore[attr-defined]
+
     def test_run_calls_stats_reset(self) -> None:
         w = _make_stub()
         w.run()
