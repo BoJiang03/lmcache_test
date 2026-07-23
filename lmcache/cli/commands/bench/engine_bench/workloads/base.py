@@ -71,31 +71,42 @@ class BaseWorkload(ABC):
     # Concrete methods
     # ------------------------------------------------------------------
 
-    def run(self) -> None:
+    def run(self, run_warmup: bool = True) -> None:
         """Run warmup + benchmark, closing the HTTP client in the same loop.
 
         Blocks until the workload is complete. The ``RequestSender``'s
         httpx transports are bound to this loop, so they must be closed
         before ``asyncio.run`` destroys it — otherwise a later close
         from a fresh loop raises ``RuntimeError: Event loop is closed``.
+
+        Args:
+            run_warmup: When ``False``, skip the warmup phase so every
+                measured request is a first touch. Useful when the cache
+                was populated out-of-band (e.g., by a peer instance
+                sharing KV via P2P or a shared L2) or to measure
+                cold-start behavior.
         """
 
         async def _run_and_close() -> None:
             try:
-                await self._run_async()
+                await self._run_async(run_warmup)
             finally:
                 await self._request_sender.close()
 
         asyncio.run(_run_and_close())
 
-    async def _run_async(self) -> None:
+    async def _run_async(self, run_warmup: bool = True) -> None:
         """Internal async implementation of the run loop."""
-        self._progress_monitor.log_message("Starting warmup phase")
-        await self.warmup()
-
-        self._progress_monitor.log_message(
-            "Warmup complete, starting benchmark",
-        )
+        if run_warmup:
+            self._progress_monitor.log_message("Starting warmup phase")
+            await self.warmup()
+            self._progress_monitor.log_message(
+                "Warmup complete, starting benchmark",
+            )
+        else:
+            self._progress_monitor.log_message(
+                "Warmup disabled, starting benchmark",
+            )
         self._stats_collector.reset()
         self._drain_finished_queue()  # discard warmup completions
 
