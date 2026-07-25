@@ -14,7 +14,7 @@ import zmq.asyncio
 # First Party
 from lmcache.logging import init_logger
 from lmcache.observability import LMCStatsMonitor
-from lmcache.utils import CacheEngineKey
+from lmcache.utils import CacheEngineKey, _lmcache_nvtx_annotate
 from lmcache.v1.cache_controller.message import (
     BatchedP2PLookupMsg,
     BatchedP2PLookupRetMsg,
@@ -283,6 +283,7 @@ class P2PBackend(StorageBackendInterface):
                             exc_info=True,
                         )
 
+    @_lmcache_nvtx_annotate
     async def batched_async_contains(
         self,
         lookup_id: str,
@@ -383,6 +384,7 @@ class P2PBackend(StorageBackendInterface):
 
             await self.async_peer_socket.send(msgspec.msgpack.encode(ret_msg))
 
+    @_lmcache_nvtx_annotate
     async def _handle_batched_lookup_and_get(
         self, msg: BatchedLookupAndGetMsg
     ) -> P2PMsgBase:
@@ -444,6 +446,7 @@ class P2PBackend(StorageBackendInterface):
                     mem_obj.ref_count_down()
                     mem_obj.unpin()
 
+    @_lmcache_nvtx_annotate
     async def _handle_batched_lookup_and_put(
         self, msg: BatchedLookupAndPutMsg
     ) -> BatchedLookupAndPutRetMsg:
@@ -496,6 +499,7 @@ class P2PBackend(StorageBackendInterface):
             )
             return BatchedLookupAndPutRetMsg(num_read_chunks=0)
 
+    @_lmcache_nvtx_annotate
     async def _ensure_peer_connection(
         self,
         target_peer_init_url: str,
@@ -549,6 +553,7 @@ class P2PBackend(StorageBackendInterface):
             peer_lookup_url,
         )
 
+    @_lmcache_nvtx_annotate
     async def batched_get_non_blocking(
         self,
         lookup_id: str,
@@ -661,6 +666,7 @@ class P2PBackend(StorageBackendInterface):
         return shapes
 
     # NOTE: put-related functions are not supported for now.
+    @_lmcache_nvtx_annotate
     async def async_batched_submit_put_task(
         self,
         keys: Sequence[CacheEngineKey],
